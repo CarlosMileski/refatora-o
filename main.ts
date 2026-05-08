@@ -1,17 +1,64 @@
-// 1. Classe de Banco de Dados Concreta
-class BancoDeDadosMySQL {
+// ======================================================
+// SRP - Single Responsibility Principle
+// A responsabilidade de persistência foi separada
+// da classe Pedido.
+// ======================================================
+
+// ======================================================
+// DIP - Dependency Inversion Principle
+// O repositório depende de abstrações e não
+// diretamente do MySQL.
+// ======================================================
+interface IBancoDeDados {
+
+    salvar(dados: any): void;
+}
+
+class BancoDeDadosMySQL implements IBancoDeDados {
     salvar(dados: any): void {
         console.log("Salvando dados no MySQL...");
     }
 }
 
-// 2. Interface de tarefas do pedido
-interface ITarefasPedido {
+// ======================================================
+// ISP - Interface Segregation Principle
+// Interfaces menores evitam que classes implementem
+// métodos desnecessários.
+// ======================================================
+interface IProcessarPagamento {
+
     processarPagamento(): void;
-    gerarNotaFiscal(): void;
-    imprimirEtiquetaFisica(): void;
+
 }
 
+// ======================================================
+// ISP - Interface Segregation Principle
+// Interfaces menores evitam que classes implementem
+// métodos desnecessários.
+// ======================================================
+interface IGerarNotaFiscal {
+
+    gerarNotaFiscal(): void;
+
+}
+
+// ======================================================
+// ISP - Interface Segregation Principle
+// Interfaces menores evitam que classes implementem
+// métodos desnecessários.
+// ======================================================
+interface IImprimirEtiqueta {
+
+    imprimirEtiquetaFisica(): void;
+
+}
+
+
+// ======================================================
+// OCP - Open/Closed Principle
+// Novos descontos podem ser criados sem alterar
+// a classe Pedido.
+// ======================================================
 interface Desconto {
 
     calcular(valor: number): number;
@@ -48,7 +95,10 @@ class SemDesconto implements Desconto {
 
 }
 
-// 3. Classe principal de Pedido
+// ======================================================
+// Classe principal do pedido
+// Responsável apenas pelas regras do pedido.
+// ======================================================
 class Pedido {
     public valorTotal: number;
     private desconto: Desconto;
@@ -66,26 +116,48 @@ class Pedido {
         return 15;
     }
 }
-    
-class PedidoRepository{
-    salvar(Pedido: Pedido): void{
-        console.log("Salvando pedido no banco...")
+
+
+// ======================================================
+// SRP - Single Responsibility Principle
+// A persistência do pedido foi separada da classe Pedido.
+// ======================================================    
+class PedidoRepository {
+
+    private banco: IBancoDeDados;
+
+    constructor(banco: IBancoDeDados) {
+
+        this.banco = banco;
+
     }
+
+    salvar(pedido: Pedido): void {
+
+        this.banco.salvar(pedido);
+
+    }
+
 }
 
 
+// ======================================================
+// SRP - Single Responsibility Principle
+// O envio de emails foi separado da classe Pedido.
+// ======================================================
 class EmailService{
     enviarEmailConfirmacao(): void {
         console.log("Enviando e-mail de confirmação para o cliente...");
     }
 }
 
-// 4. Implementação para produtos digitais
-class PedidoProdutoDigital extends Pedido implements ITarefasPedido {
+// ======================================================
+// LSP - Liskov Substitution Principle
+// Pedido digital não implementa comportamentos inválidos
+// como impressão de etiqueta ou frete.
+// ======================================================
+class PedidoProdutoDigital extends Pedido implements IProcessarPagamento, IGerarNotaFiscal {
    
-    calcularFrete(): number {
-        throw new Error("Erro: Produtos digitais não possuem frete.");
-    }
 
     processarPagamento(): void {
         console.log("Pagamento processado online.");
@@ -95,7 +167,32 @@ class PedidoProdutoDigital extends Pedido implements ITarefasPedido {
         console.log("Nota fiscal digital gerada.");
     }
 
-    imprimirEtiquetaFisica(): void {
-        throw new Error("Erro: Não é possível imprimir etiqueta para produto digital.");
-    }
+    
 }
+
+//fase de teste
+const descontoVIP = new DescontoVIP();
+
+const pedido = new PedidoProdutoDigital(
+    1000,
+    descontoVIP
+);
+
+console.log(
+    "Desconto:",
+    pedido.calcularDesconto()
+);
+
+const banco = new BancoDeDadosMySQL();
+
+const repository = new PedidoRepository(banco);
+
+repository.salvar(pedido);
+
+const email = new EmailService();
+
+email.enviarEmailConfirmacao();
+
+pedido.processarPagamento();
+
+pedido.gerarNotaFiscal();
